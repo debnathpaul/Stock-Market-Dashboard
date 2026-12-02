@@ -149,6 +149,9 @@ export default function Dashboard() {
 
       <section>
         <h2>Market overview</h2>
+        {data && (data.indices.some((i) => i.isStale) || data.stocks.some((s) => s.isStale)) && (
+          <p className="stale-notice" role="status">Yahoo Finance is temporarily unavailable. Showing previously saved prices where available.</p>
+        )}
         {!data ? <p className="muted">Loading market data…</p> : (
           <div className="indices">
             {data.indices.map((i) => (

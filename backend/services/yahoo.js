@@ -50,6 +50,42 @@ async function saveStocks(list) {
   }
 }
 
+// Use the last successful quote saved in TiDB if Yahoo is temporarily unavailable.
+async function loadCachedStocks(symbols) {
+  if (!symbols.length) return [];
+  const [rows] = await pool.query(
+    `SELECT symbol, name, exchange, currency, last_price, change_amount, change_percent, updated_at
+     FROM stocks WHERE symbol IN (?)`,
+    [symbols]
+  );
+  return rows.map((row) => ({
+    symbol: row.symbol,
+    name: row.name || row.symbol,
+    price: row.last_price == null ? null : Number(row.last_price),
+    change: row.change_amount == null ? null : Number(row.change_amount),
+    changePercent: row.change_percent == null ? null : Number(row.change_percent),
+    currency: row.currency,
+    exchange: row.exchange,
+    marketState: 'UNKNOWN',
+    extendedPrice: null,
+    extendedChange: null,
+    extendedChangePercent: null,
+    extendedTime: null,
+    extendedTimeZone: null,
+    extendedLabel: null,
+    previousClose: null,
+    open: null,
+    dayHigh: null,
+    dayLow: null,
+    volume: null,
+    marketCap: null,
+    fiftyTwoWeekHigh: null,
+    fiftyTwoWeekLow: null,
+    quoteTime: row.updated_at,
+    isStale: true,
+  }));
+}
+
 // ---- Fallback: build a quote from Yahoo's chart endpoint (no "crumb" needed) ----
 // Yahoo sometimes answers the crumb request with 429 when it comes from a cloud server (e.g. Render).
 // The chart endpoint does not need a crumb, so we can still show price, change, day range, volume, 52-week range.
@@ -136,7 +172,16 @@ export async function getQuotes(symbols) {
     if (!fresh) {
       const settled = await Promise.allSettled(missing.map(quoteFromChart));
       fresh = settled.filter((x) => x.status === 'fulfilled').map((x) => x.value);
-      if (!fresh.length) {
+      const failedSymbols = settled.flatMap((x, i) => x.status === 'rejected' ? [missing[i]] : []);
+      if (failedSymbols.length) {
+        const stale = await loadCachedStocks(failedSymbols).catch((e) => {
+          console.error('Could not load saved quotes:', e.message);
+          return [];
+        });
+        for (const q of stale) out.set(q.symbol.toUpperCase(), q);
+      }
+      const hasAnyRequestedQuote = symbols.some((s) => out.has(s.toUpperCase()));
+      if (!fresh.length && !hasAnyRequestedQuote) {
         const firstError = settled.find((x) => x.status === 'rejected')?.reason;
         if (firstError) tagYahooError(firstError);
       }

@@ -14,6 +14,7 @@ h1 { font-size: 1.6rem; margin: 1rem 0 .5rem; } h2 { font-size: 1.15rem; margin:
 .muted { color: var(--muted); font-size: .9rem; } small { color: var(--muted); }
 .up { color: var(--up); } .down { color: var(--down); }
 .error { color: var(--down); background: color-mix(in srgb, var(--down) 10%, transparent); padding: .6rem .8rem; border-radius: 6px; }
+.stale-notice { color: var(--muted); background: color-mix(in srgb, var(--muted) 10%, transparent); padding: .6rem .8rem; border-radius: 6px; }
 .empty { color: var(--muted); padding: 1.5rem 0; }
 .nav { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; padding: .7rem 1rem; background: var(--card); border-bottom: 1px solid var(--line); }
 .nav nav { display: flex; gap: .9rem; flex: 1; }
