@@ -15,8 +15,6 @@ h1 { font-size: 1.6rem; margin: 1rem 0 .5rem; } h2 { font-size: 1.15rem; margin:
 .up { color: var(--up); } .down { color: var(--down); }
 .error { color: var(--down); background: color-mix(in srgb, var(--down) 10%, transparent); padding: .6rem .8rem; border-radius: 6px; }
 .empty { color: var(--muted); padding: 1.5rem 0; }
-.notice { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--brand); padding: .6rem .8rem; border-radius: 6px; font-size: .88rem; color: var(--muted); }
-
 .nav { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; padding: .7rem 1rem; background: var(--card); border-bottom: 1px solid var(--line); }
 .nav nav { display: flex; gap: .9rem; flex: 1; }
 .nav nav a { text-decoration: none; color: var(--muted); padding: .2rem 0; }

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine } from 'recharts';
 import api, { errMsg } from '../api';
-import Notice from '../components/Notice';
 import useWatchlist from '../components/useWatchlist';
 import { num, signed, dir, big, stateText } from '../utils';
 
@@ -109,7 +108,6 @@ export default function StockDetail() {
           {watched.includes(quote.symbol) ? '★ In watchlist' : '☆ Add to watchlist'}
         </button>
       </div>
-      <Notice />
       {error && <p className="error" role="alert">{error}</p>}
 
       <div className="ranges">

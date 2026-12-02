@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import api, { errMsg } from '../api';
 import StockTable from '../components/StockTable';
-import Notice from '../components/Notice';
 
 export default function Watchlist() {
   const [stocks, setStocks] = useState(null);
@@ -22,7 +21,6 @@ export default function Watchlist() {
   return (
     <>
       <h1>Your watchlist</h1>
-      <Notice />
       {error && <p className="error" role="alert">{error}</p>}
       {!stocks ? <p className="muted">Loading…</p> : stocks.length === 0
         ? <p className="empty">Nothing saved yet. Star a stock on the dashboard to add it here.</p>

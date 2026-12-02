@@ -4,7 +4,6 @@ import api, { errMsg } from '../api';
 import { useAuth } from '../context/AuthContext';
 import StockTable from '../components/StockTable';
 import SearchBox from '../components/SearchBox';
-import Notice from '../components/Notice';
 import useWatchlist from '../components/useWatchlist';
 import { num, signed, dir } from '../utils';
 
@@ -146,7 +145,6 @@ export default function Dashboard() {
         <button className="btn">Search</button>
       </form>
 
-      <Notice />
       {error && <p className="error" role="alert">{error}</p>}
 
       <section>

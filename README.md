@@ -1,86 +1,183 @@
 # Stock Market Dashboard
 
-Full stack app: **React (Vite) + Node/Express + MySQL**, with market data from **Yahoo Finance**.
+A full-stack stock tracking dashboard built with React, Express, and MySQL. It provides Yahoo Finance quotes and history for learning and tracking purposes; it does not place trades.
 
 ## Features
-Register/login (bcrypt + JWT, strong password rules with a live Weak/Good/Strong meter, confirm password, and show/hide password toggle), dashboard with market indices, popular stock list (name, symbol, price, change, % change), live search suggestions, per-user Recent searches (last 5 stocks kept in this browser), personal watchlist, and stock detail page with range-coloured price chart (1M / 6M / 1Y / 5Y), optional after-hours price, and key facts. Responsive, with light and dark themes.
 
-## Prerequisites
-Node.js 20 LTS or newer (includes npm), MySQL Server 5.7+, Git. Packages install locally in each folder's `node_modules` (never use `npm install -g`).
+- Register and log in with email and password.
+- Explore five market indices and a list of popular stocks.
+- Search by company or symbol, with debounced live suggestions.
+- View search results and up to five recent search selections. Recent selections are stored in this browser, separately for each logged-in user.
+- Maintain a personal watchlist stored in MySQL.
+- Open a stock detail page with its regular-market quote, market status, quote time, and key facts.
+- View historical closing prices over 1M, 6M, 1Y, or 5Y. The chart compares prices with the first close in the selected range and marks that baseline; five-year history is weekly.
+- Show an after-hours quote on the stock detail page only when Yahoo returns post-market data.
+- Responsive layout with light and dark colors following the system color scheme.
 
-## Setup and run
-```bash
-# 1. Database
+## Technology
+
+- **Frontend:** React 18, React Router, Recharts, Axios, and Vite.
+- **Backend:** Node.js, Express, and `yahoo-finance2`.
+- **Database:** MySQL using `mysql2`.
+- **Authentication:** bcryptjs password hashes and seven-day JWTs.
+
+## Requirements
+
+- Node.js 20 LTS or later and npm.
+- MySQL Server 5.7 or later.
+- Git.
+
+Dependencies are installed locally in `backend/node_modules` and `frontend/node_modules`; global npm installs are not needed.
+
+## Run locally
+
+### 1. Create the database
+
+From the repository root, import the schema using a shell that supports input redirection:
+
+```sh
 mysql -u root -p < database/schema.sql
+```
 
-# 2. Backend
+In Windows PowerShell, run the same command through Command Prompt:
+
+```powershell
+cmd /c "mysql -u root -p < database\schema.sql"
+```
+
+The script creates the `stock_dashboard` database and its tables.
+
+### 2. Configure and start the backend
+
+```sh
 cd backend
 npm install
-cp .env.example .env        # Windows: copy .env.example .env
-# edit .env: set DB_PASSWORD and a long random JWT_SECRET
-npm run dev                 # http://localhost:5000
+```
 
-# 3. Frontend (new terminal)
+Copy `backend/.env.example` to `backend/.env` (PowerShell: `Copy-Item .env.example .env`) and set the database password and a long, random `JWT_SECRET`. The backend checks its required configuration and database connection before listening.
+
+```sh
+npm run dev
+```
+
+The API listens on `http://localhost:5000` by default. Check it at `http://localhost:5000/api/health`.
+
+### 3. Start the frontend
+
+In a second terminal:
+
+```sh
 cd frontend
 npm install
-npm run dev                 # http://localhost:5173
-```
-Open http://localhost:5173, register an account, then log in.
-
-## Deployment
-Build the frontend with `npm run build` (output in `frontend/dist`). Set `VITE_API_URL` (frontend) to your deployed API URL and `CLIENT_URL` (backend) to your deployed frontend URL.
-
-## Project structure
-```
-database/schema.sql           MySQL tables
-backend/
-  server.js                   app setup, startup checks, security middleware, error handler
-  db.js                       MySQL connection pool
-  middleware/auth.js          JWT check
-  routes/                     auth.js, stocks.js, watchlist.js
-  services/yahoo.js           ALL Yahoo Finance code
-  utils/passwordRules.js      registration password strength rules
-frontend/src/
-  passwordRules.js            client-side password checklist and Weak/Good/Strong meter
-  pages/                      AuthPage, Dashboard, Watchlist, StockDetail
-  components/                 Navbar, StockTable, Notice, PasswordInput, SearchBox, useWatchlist
-  context/AuthContext         logged-in user state
+npm run dev
 ```
 
-## Database schema
-| Table | Columns | Purpose |
+Open `http://localhost:5173`, create an account, and log in. During development, Vite forwards `/api` requests to the backend at `http://localhost:5000`.
+
+## Configuration
+
+### Backend (`backend/.env`)
+
+| Variable | Required | Purpose |
 |---|---|---|
-| users | id, name, email (unique), password_hash, created_at | Accounts; only bcrypt hashes stored |
-| stocks | symbol (PK), name, exchange, currency, last_price, change_amount, change_percent, updated_at | Latest Yahoo data cached on each fetch |
-| watchlist | id, user_id → users, symbol → stocks, added_at, UNIQUE(user_id, symbol) | Saved stocks per user |
-| search_logs | id, user_id → users, query, created_at | Record of searches |
+| `PORT` | No | API port; defaults to `5000`. |
+| `CLIENT_URL` | Yes | Exact frontend origin allowed by CORS; locally, `http://localhost:5173`. |
+| `DB_HOST` | Yes | MySQL host, commonly `localhost`. |
+| `DB_USER` | Yes | MySQL user. |
+| `DB_PASSWORD` | No | MySQL password; set it when the MySQL account requires one. |
+| `DB_NAME` | Yes | Database name; the provided schema creates `stock_dashboard`. |
+| `JWT_SECRET` | Yes | Long, random secret used to sign login tokens. |
+
+### Frontend
+
+`frontend/.env.example` documents `VITE_API_URL` for deployment. If it is unset, the frontend uses `/api` (which Vite proxies during local development). For a deployed frontend, set `VITE_API_URL` to the backend API base URL, including `/api`, before building.
 
 ## API
-| Method | Route | Auth | Purpose |
-|---|---|---|---|
-| GET | /api/health | no | Backend health check |
-| POST | /api/auth/register | no | Create account |
-| POST | /api/auth/login | no | Log in, returns JWT |
-| GET | /api/stocks/overview | yes | Indices + popular stocks |
-| GET | /api/stocks/search?q= | yes | Search stocks |
-| GET | /api/stocks/suggest?q= | yes | Autocomplete suggestions while typing |
-| GET | /api/stocks/quotes?symbols= | yes | Fresh quotes for up to 10 symbols |
-| GET | /api/stocks/:symbol | yes | One quote |
-| GET | /api/stocks/:symbol/history?range=1M\|6M\|1Y\|5Y | yes | Historical prices |
-| GET / POST / DELETE | /api/watchlist, /api/watchlist/:symbol | yes | Manage watchlist |
 
-## Yahoo Finance integration
-- **Library:** [`yahoo-finance2`](https://www.npmjs.com/package/yahoo-finance2), an **unofficial, third-party** Node.js library. Yahoo Finance has no official public API; the library calls the same endpoints Yahoo's own website uses.
-- **Methods used:** `quote()` (current price, change, volume, etc.), `search()` (find symbols and live suggestions), `chart()` (historical OHLC prices).
-- **Where:** `backend/services/yahoo.js`. The frontend never calls Yahoo directly; it only calls our Express API.
-- **Caching:** latest quote data is saved into the `stocks` table, and typing suggestions use a small 60-second in-memory cache.
-- **Data type:** the price on the dashboard and stock pages is Yahoo's *latest available quote*. Delays depend on the exchange, and the data is not guaranteed to be real-time. Each stock page shows the time Yahoo last updated that price and the market state (open/closed).
-- **Stock detail chart & after-hours price:** the chart colours the line green above and red below the start-of-range price, with a dashed baseline (`Start of range`) and a period change label above the chart. Charts are **historical** (daily closes; weekly for 5Y). When Yahoo provides `postMarket` fields, the stock detail page also shows the after-hours price under the main price (note that Yahoo's website may also show an overnight price that `yahoo-finance2` does not provide).
-- **Limitations:** unofficial, so Yahoo can change or block it without notice; no guaranteed uptime or rate limit; for personal/educational use (check Yahoo's terms before any commercial use). If Yahoo is unreachable the API returns a clear 502 error message.
+All routes are prefixed with `/api`. Routes marked **Yes** require `Authorization: Bearer <token>`.
 
-## Security
-Passwords hashed with bcrypt (10 rounds); registration enforces 8–64 characters, uppercase, lowercase, number, special character, no spaces, a common-password list, no email-name substring, and matching `confirmPassword` on both client and server; JWT (7 days) for sessions; parameterised SQL queries (prevents SQL injection); input validation with express-validator and a symbol whitelist regex; helmet headers; CORS limited to the frontend URL; rate limiting (stricter on auth, dedicated 100/min limiter on `/api/stocks/suggest`); same error message for wrong email or password.
-Known trade-off: the JWT is kept in `localStorage` for simplicity. HttpOnly cookies are safer against XSS and would be the next improvement.
+| Method | Route | Auth | Description |
+|---|---|---:|---|
+| `GET` | `/health` | No | Backend health check. |
+| `POST` | `/auth/register` | No | Register with `name`, `email`, `password`, and `confirmPassword`; returns a token and user. |
+| `POST` | `/auth/login` | No | Log in with `email` and `password`; returns a token and user. |
+| `GET` | `/stocks/overview` | Yes | Fetch market indices and popular stocks. |
+| `GET` | `/stocks/search?q=Apple` | Yes | Search stocks; search terms are recorded for the signed-in user. |
+| `GET` | `/stocks/suggest?q=Apple` | Yes | Fetch autocomplete suggestions. |
+| `GET` | `/stocks/quotes?symbols=AAPL,MSFT` | Yes | Fetch quotes for 1–10 comma-separated symbols. |
+| `GET` | `/stocks/:symbol` | Yes | Fetch a stock quote. |
+| `GET` | `/stocks/:symbol/history?range=6M` | Yes | Fetch closing-price history for `1M`, `6M`, `1Y`, or `5Y`. |
+| `GET` | `/watchlist` | Yes | Fetch the signed-in user's watchlist with fresh quotes. |
+| `POST` | `/watchlist` | Yes | Add a stock; JSON body: `{"symbol":"AAPL"}`. |
+| `DELETE` | `/watchlist/:symbol` | Yes | Remove a stock from the signed-in user's watchlist. |
 
-## Third-party libraries
-express, mysql2, bcryptjs, jsonwebtoken, cors, dotenv, yahoo-finance2, express-validator, helmet, express-rate-limit, nodemon, react, react-dom, react-router-dom, recharts, axios, vite, @vitejs/plugin-react. No trading features or real trading credentials are used.
+Stock symbols and history ranges are validated by the API. Autocomplete suggestions have a separate limit of 100 requests per minute; other API routes have a 300-request-per-15-minute limit, with an additional 30-request-per-15-minute limit on authentication routes.
+
+## Data and database
+
+`database/schema.sql` creates:
+
+| Table | Purpose |
+|---|---|
+| `users` | Account name, unique email, bcrypt password hash, and creation time. |
+| `stocks` | Latest fetched quote fields, keyed by symbol. |
+| `watchlist` | User-to-stock associations with a unique user/symbol pair. |
+| `search_logs` | Search terms submitted through the stock search endpoint. |
+
+Quote requests update the `stocks` table. The dashboard's recent selections are kept in browser `localStorage`, not in the database. Suggestions are cached in backend memory for 60 seconds (up to approximately 100 queries); this cache is cleared when the backend restarts.
+
+## Yahoo Finance data
+
+Yahoo Finance is accessed only by `backend/services/yahoo.js` through the unofficial third-party `yahoo-finance2` package. The browser calls the Express API, not Yahoo directly. The backend uses Yahoo quote, search, and chart data.
+
+The main displayed price and its change are regular-market quote fields. The stock detail chart is historical closing-price data: daily for 1M, 6M, and 1Y, and weekly for 5Y. Its period change is measured from the first close in the selected range. After-hours details use Yahoo's `postMarket` fields when present; no overnight price is estimated or inferred.
+
+Quote delays and availability vary by exchange. Yahoo can change or limit its endpoints, and the project does not guarantee real-time data or uptime. Yahoo request failures are returned as a 502 API error.
+
+## Deployment
+
+Deploy the backend and frontend separately; the Express server does not serve the Vite build. Configure the backend environment variables for the production database and set `CLIENT_URL` to the deployed frontend origin. Set frontend `VITE_API_URL` to the deployed backend URL ending in `/api`, then build:
+
+```sh
+cd frontend
+npm run build
+```
+
+Vite writes the static site to `frontend/dist`. Serve that directory with a static host. The backend can be started with `npm start`; set `PORT` if the hosting platform provides one. Keep `.env` files and secrets out of source control.
+
+## Security notes
+
+- Passwords are hashed with bcryptjs using 10 rounds. Registration validates password length (8–64 characters), case, digits, a special character, spaces, common passwords, and inclusion of the email name when its local part is at least four characters; the confirmation must match.
+- JWTs expire after seven days. The frontend stores the token in `localStorage` and sends it as a bearer token. This is simple for a learning project; HttpOnly cookies provide stronger protection against token theft through XSS.
+- The API uses parameterized SQL queries, request validation, symbol validation, Helmet headers, CORS restricted to `CLIENT_URL`, and rate limits.
+- Authentication returns the same error for an unknown email and an incorrect password.
+
+## Project layout
+
+```text
+database/
+  schema.sql                 Database and table definitions
+backend/
+  server.js                  Express setup, middleware, API mounts, startup checks
+  db.js                      MySQL connection pool
+  middleware/auth.js         JWT authentication middleware
+  routes/
+    auth.js                  Registration and login
+    stocks.js                Overview, search, quotes, and history
+    watchlist.js             Per-user watchlist
+  services/yahoo.js          Yahoo Finance access, quote mapping, and cache
+  utils/passwordRules.js     Server-side password validation
+  .env.example               Backend configuration template
+frontend/
+  index.html                 Vite HTML entry
+  vite.config.js             React plugin and local API proxy
+  .env.example               Production API URL template
+  src/
+    App.jsx                  Routes and authentication gate
+    api.js                   Axios client and bearer-token handling
+    context/AuthContext.jsx  Login, registration, and logout state
+    pages/                   AuthPage, Dashboard, StockDetail, Watchlist
+    components/              Navbar, PasswordInput, SearchBox, StockTable, useWatchlist
+    passwordRules.js         Client-side password checks and strength meter
+    styles.css               Shared layout, responsive rules, and themes
+```
