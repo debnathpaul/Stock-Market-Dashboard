@@ -9,6 +9,7 @@ import watchlistRoutes from './routes/watchlist.js';
 import { pool } from './db.js';
 
 const app = express();
+app.set('trust proxy', 1);
 app.use(helmet());                                            // safe HTTP headers
 app.use(cors({ origin: process.env.CLIENT_URL }));            // only our frontend may call the API
 app.use(express.json({ limit: '10kb' }));

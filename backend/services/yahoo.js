@@ -50,12 +50,106 @@ async function saveStocks(list) {
   }
 }
 
+// ---- Fallback: build a quote from Yahoo's chart endpoint (no "crumb" needed) ----
+// Yahoo sometimes answers the crumb request with 429 when it comes from a cloud server (e.g. Render).
+// The chart endpoint does not need a crumb, so we can still show price, change, day range, volume, 52-week range.
+// Not available through this route: market cap and after-hours price (shown as empty).
+const dayKey = (date, tz) => new Date(date).toLocaleDateString('en-CA', { timeZone: tz || 'UTC' });
+
+export function chartToQuote(symbol, r) {
+  const m = r.meta;
+  const rows = (r.quotes || []).filter((p) => p.close != null);
+  const last = rows[rows.length - 1];
+  // Previous close = last close from an earlier trading day than the latest price
+  const lastIsToday = last && dayKey(last.date, m.exchangeTimezoneName) === dayKey(m.regularMarketTime, m.exchangeTimezoneName);
+  const prev = lastIsToday ? rows[rows.length - 2]?.close : last?.close;
+  const previousClose = prev ?? m.chartPreviousClose ?? m.previousClose ?? null;
+  const price = m.regularMarketPrice ?? last?.close ?? null;
+  const change = price != null && previousClose != null ? price - previousClose : null;
+  const changePercent = change != null && previousClose ? (change / previousClose) * 100 : null;
+
+  const now = Date.now();
+  const inside = (p) => p && now >= new Date(p.start).getTime() && now < new Date(p.end).getTime();
+  const tp = m.currentTradingPeriod || {};
+  const marketState = inside(tp.regular) ? 'REGULAR' : inside(tp.pre) ? 'PRE' : inside(tp.post) ? 'POST' : 'CLOSED';
+
+  return {
+    symbol: m.symbol || symbol,
+    name: m.shortName || m.longName || m.symbol || symbol,
+    price,
+    change,
+    changePercent,
+    currency: m.currency,
+    exchange: m.fullExchangeName || m.exchangeName,
+    marketState,
+    extendedPrice: null,
+    extendedChange: null,
+    extendedChangePercent: null,
+    extendedTime: null,
+    extendedTimeZone: m.exchangeTimezoneName ?? null,
+    extendedLabel: null,
+    previousClose,
+    open: last?.open ?? null,
+    dayHigh: m.regularMarketDayHigh ?? null,
+    dayLow: m.regularMarketDayLow ?? null,
+    volume: m.regularMarketVolume ?? null,
+    marketCap: null,
+    fiftyTwoWeekHigh: m.fiftyTwoWeekHigh ?? null,
+    fiftyTwoWeekLow: m.fiftyTwoWeekLow ?? null,
+    quoteTime: m.regularMarketTime ?? null,
+  };
+}
+
+async function quoteFromChart(symbol) {
+  const period1 = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+  const r = await yf.chart(symbol, { period1, interval: '1d' });
+  return chartToQuote(symbol, r);
+}
+
+// Small 60-second cache so repeated page loads do not hammer Yahoo (which causes 429s)
+const quoteCache = new Map();
+const QUOTE_TTL_MS = 60 * 1000;
+// After a crumb failure, skip the normal quote call for a while and use the chart route directly
+let crumbBlockedUntil = 0;
+
 export async function getQuotes(symbols) {
   if (!symbols.length) return [];
-  const raw = await yf.quote(symbols).catch(tagYahooError);
-  const list = (Array.isArray(raw) ? raw : [raw]).filter(Boolean).map(clean);
-  await saveStocks(list).catch((e) => console.error('DB save failed:', e.message)); // a DB hiccup shouldn't break the page
-  return list;
+  const out = new Map();
+  const missing = [];
+  for (const s of symbols) {
+    const hit = quoteCache.get(s.toUpperCase());
+    if (hit && hit.expiresAt > Date.now()) out.set(s.toUpperCase(), hit.quote);
+    else missing.push(s);
+  }
+
+  if (missing.length) {
+    let fresh = null;
+    if (Date.now() >= crumbBlockedUntil) {
+      try {
+        const raw = await yf.quote(missing);
+        fresh = (Array.isArray(raw) ? raw : [raw]).filter(Boolean).map(clean);
+      } catch (e) {
+        console.error('yf.quote failed, using chart fallback:', e.message);
+        crumbBlockedUntil = Date.now() + 10 * 60 * 1000; // retry the normal route in 10 minutes
+      }
+    }
+    if (!fresh) {
+      const settled = await Promise.allSettled(missing.map(quoteFromChart));
+      fresh = settled.filter((x) => x.status === 'fulfilled').map((x) => x.value);
+      if (!fresh.length) {
+        const firstError = settled.find((x) => x.status === 'rejected')?.reason;
+        if (firstError) tagYahooError(firstError);
+      }
+    }
+    for (const q of fresh) {
+      out.set(q.symbol.toUpperCase(), q);
+      quoteCache.set(q.symbol.toUpperCase(), { quote: q, expiresAt: Date.now() + QUOTE_TTL_MS });
+    }
+    await saveStocks(fresh).catch((e) => console.error('DB save failed:', e.message)); // a DB hiccup shouldn't break the page
+  }
+
+  // Keep the order the caller asked for
+  return symbols.map((s) => out.get(s.toUpperCase())).filter(Boolean);
 }
 
 export async function searchStocks(query) {
