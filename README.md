@@ -134,16 +134,20 @@ The main displayed price and its change are regular-market quote fields. The sto
 
 Quote delays and availability vary by exchange. Yahoo can change or limit its endpoints, and the project does not guarantee real-time data or uptime. Yahoo request failures are returned as a 502 API error.
 
-## Deployment
+## Railway deployment
 
-Deploy the backend and frontend separately; the Express server does not serve the Vite build. Configure the backend environment variables for the production database and set `CLIENT_URL` to the deployed frontend origin. Set frontend `VITE_API_URL` to the deployed backend URL ending in `/api`, then build:
+This repository can run as two Railway services from one GitHub repository. Set each service's root directory so Railway builds the correct app:
 
-```sh
-cd frontend
-npm run build
-```
+| Service | Root directory | Build command | Start command |
+|---|---|---|---|
+| Backend API | `backend` | `npm install` | `npm start` |
+| Frontend | `frontend` | `npm run build` | `npm start` |
 
-Vite writes the static site to `frontend/dist`. Serve that directory with a static host. The backend can be started with `npm start`; set `PORT` if the hosting platform provides one. Keep `.env` files and secrets out of source control.
+The frontend start command serves Vite's `dist` output and falls back to `index.html` for React Router pages such as `/register` and `/stock/AAPL`.
+
+Set these backend variables in Railway: `CLIENT_URL` (the frontend's exact public origin, without a trailing slash), `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL`, and `JWT_SECRET`. Set `DB_NAME` to the TiDB database containing the app tables. Set `PORT` only if the platform does not provide it.
+
+After Railway assigns public domains, set the frontend service variable `VITE_API_URL` to the backend public URL ending in `/api`. Deploy the frontend, then set backend `CLIENT_URL` to the frontend public origin and redeploy the backend. Keep `.env` files and secrets out of source control.
 
 ## Security notes
 
